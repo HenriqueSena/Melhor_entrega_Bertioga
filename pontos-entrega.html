@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c1f24">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Pontos de entrega - Bertioga, Guarujá e Santos</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  #erroJs { display:none; position:fixed; top:0; left:0; right:0; z-index:3000; background:#b3261e; color:#fff; font-size:13px; padding:8px 10px; word-break:break-word; }
+  :root { --amarelo:#f5b800; --cinza:#8a8f98; --fundo:#f4f5f7; --texto:#1c1f24; --verde:#1a9c52; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--fundo); color:var(--texto); }
+  header { background:#1c1f24; color:#fff; padding:10px 14px; }
+  header h1 { margin:0; font-size:17px; }
+  header small { color:#c9ccd1; }
+  #map { height:52vh; min-height:300px; width:100%; }
+  main { padding:12px; max-width:760px; margin:0 auto; }
+  #go { width:100%; padding:16px; font-size:18px; font-weight:700; border:0; border-radius:12px; background:var(--amarelo); color:#1c1f24; cursor:pointer; }
+  #go:active { transform:scale(.99); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; font-size:14px; }
+  .row input[type=time], .row select, .row button { padding:8px; font-size:14px; border:1px solid #c9ccd1; border-radius:8px; background:#fff; }
+  .row label { display:flex; gap:6px; align-items:center; }
+  .card { background:#fff; border-radius:12px; padding:12px; margin:10px 0; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { margin:0 0 6px; font-size:16px; }
+  .alerta { background:#fff4d6; border-left:4px solid var(--amarelo); }
+  .erro { background:#fde8e8; border-left:4px solid #d33; }
+  .ok { border-left:4px solid var(--verde); }
+  .muted { color:#5b616b; font-size:13px; }
+  ol { margin:6px 0 0 18px; padding:0; }
+  .tag99 { background:var(--amarelo); border-radius:6px; padding:0 5px; font-size:12px; font-weight:700; }
+  .tagloja { background:#dfe2e6; border-radius:6px; padding:0 5px; font-size:12px; }
+  .alvo { font-size:26px; text-shadow:0 0 4px #fff; }
+  .estrela { position:relative; width:34px; height:34px; font-size:32px; line-height:34px; text-align:center; text-shadow:0 0 4px #fff; }
+  .estrela b { position:absolute; left:0; right:0; top:3px; font-size:13px; color:#000; text-shadow:none; }
+  a.btn { display:inline-block; margin-top:8px; padding:10px 12px; background:#1c1f24; color:#fff; border-radius:8px; text-decoration:none; font-size:14px; }
+  .rotulo { background:rgba(255,255,255,.92); border:1px solid #1c1f24; border-radius:5px; padding:0 4px; font-size:11px; font-weight:700; color:#1c1f24; box-shadow:none; white-space:nowrap; }
+  .rotulo.r99 { background:#f5b800; }
+  .rotulo.aprox { border-style:dashed; }
+  .leaflet-tooltip-top.rotulo:before { border-top-color:#1c1f24; }
+  #map.sem-nomes .rotulo { display:none; }
+  .btn-centrar a { width:42px !important; height:42px !important; line-height:42px !important; font-size:24px !important; text-align:center; text-decoration:none; color:#1b6ef3; background:#fff; display:block; }
+  .barra-cidade { display:flex; gap:10px; align-items:center; margin:0 0 10px; font-size:14px; }
+  .barra-cidade select { flex:1; padding:10px; font-size:16px; border:1px solid #c9ccd1; border-radius:8px; background:#fff; font-weight:600; }
+  .btn-centro { margin-right:10px !important; margin-bottom:10px !important; }
+  .btn-centro a { width:42px; height:42px; display:flex; align-items:center; justify-content:center; background:#fff; color:#1b6ef3; }
+  .btn-centro a:hover { background:#f0f4ff; }
+  .leaflet-control-zoom a { width:42px !important; height:42px !important; line-height:42px !important; font-size:24px !important; }
+  .leaflet-bottom.leaflet-right .leaflet-control-zoom { margin-bottom:22px; margin-right:10px; }
+  .painel { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; margin:10px 0; }
+  .painel .card { margin:0; }
+  .painel h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:#5b616b; }
+  .campos { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  .campo { display:flex; flex-direction:column; gap:3px; font-size:12px; color:#5b616b; flex:1; min-width:110px; }
+  .campo input, .campo select, .painel button.sec { padding:9px; font-size:15px; border:1px solid #c9ccd1; border-radius:8px; background:#fff; color:var(--texto); width:100%; }
+  .painel button.sec { cursor:pointer; font-weight:600; }
+  .chk { display:flex; gap:8px; align-items:center; font-size:15px; padding:6px 0; cursor:pointer; }
+  .chk input { width:20px; height:20px; }
+  .chk small { display:block; color:#5b616b; font-size:12px; }
+  .linha-end { display:flex; gap:8px; margin-top:8px; }
+  .linha-end button { flex:1; }
+  #menu.fechado { display:none; }
+  #btnCirc { display:none; position:fixed; left:12px; bottom:18px; z-index:1200; padding:12px 14px; font-size:15px; font-weight:700; border:0; border-radius:26px; background:#f5b800; color:#1c1f24; box-shadow:0 2px 8px rgba(0,0,0,.35); cursor:pointer; }
+  #cardCirc { display:none; position:fixed; left:10px; right:10px; bottom:74px; z-index:1300; background:#fff; border-radius:12px; padding:12px; box-shadow:0 2px 12px rgba(0,0,0,.4); font-size:14px; max-height:45vh; overflow:auto; }
+  #navBox { display:none; position:fixed; top:8px; left:8px; right:8px; z-index:1400; background:#1c1f24; color:#fff; border-radius:12px; padding:10px 12px; box-shadow:0 2px 12px rgba(0,0,0,.5); font-size:20px; line-height:1.25; }
+  #navBox b { font-size:30px; color:#f5b800; }
+  #navSub { font-size:13px; color:#bbb; margin-top:2px; }
+  .navbt { display:flex; gap:8px; margin-top:8px; }
+  .navbt button { padding:8px 14px; font-size:15px; border:0; border-radius:8px; background:#444; color:#fff; cursor:pointer; }
+  #cardCirc button.btn { border:0; cursor:pointer; font-size:14px; }
+  #cardCirc h2 { margin:0 0 4px; font-size:16px; }
+  #cardCirc .x { float:right; border:0; background:#eee; border-radius:50%; width:28px; height:28px; font-size:16px; cursor:pointer; }
+  body.so-mapa header, body.so-mapa main { display:none; }
+  body.so-mapa { overflow:hidden; }
+  body.so-mapa #map { height:100vh; height:100dvh; }
+  #btnMenu { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:1200; padding:12px 16px; font-size:16px; font-weight:700; border:0; border-radius:26px; background:#1c1f24; color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.35); cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="erroJs"></div>
+<script>window.addEventListener("error",function(e){var d=document.getElementById("erroJs");if(!d)return;d.style.display="block";d.textContent="Erro: "+(e.message||"falha ao carregar")+(e.filename?" ("+e.filename.split("/").pop()+":"+e.lineno+")":"");});</script>
+<header>
+  <h1>Pontos de entrega</h1>
+  <small>Bertioga, Guarujá e Santos: escolhe o melhor ponto para ficar conforme o horário e traça a rota de bike.</small>
+</header>
+
+<div id="map"></div>
+
+<main>
+  <div id="menu">
+  <div class="barra-cidade">
+    <label for="cidade"><b>Estou em</b></label>
+    <select id="cidade">
+      <option value="bertioga">Bertioga</option>
+      <option value="guaruja">Guarujá (sem dados ainda)</option>
+      <option value="santos">Santos (sem dados ainda)</option>
+    </select>
+  </div>
+  <button id="go">Melhor ponto agora + rota</button>
+  <div class="muted" id="dica"></div>
+
+  <div class="painel">
+    <section class="card">
+      <h3>1. Quando</h3>
+      <div class="campos">
+        <label class="campo">Hora <input type="time" id="hora"></label>
+        <label class="campo">Dia
+          <select id="dia">
+            <option value="0">Domingo</option><option value="1">Segunda</option><option value="2">Terça</option>
+            <option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option>
+            <option value="6">Sábado</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" id="auto" checked><span>Atualizar sozinho a cada 30 min<small id="autoInfo">Usa a hora de agora e o menu fechado</small></span></label>
+    </section>
+
+    <section class="card">
+      <h3>2. Saindo de</h3>
+      <label class="campo">Ponto de partida
+        <select id="origem"></select>
+      </label>
+      <div class="linha-end">
+        <input type="text" id="endereco" placeholder="Rua, número, bairro" style="flex:2;min-width:0;padding:9px;font-size:15px;border:1px solid #c9ccd1;border-radius:8px">
+      </div>
+      <div class="linha-end">
+        <button id="buscaend" type="button" class="sec">Buscar endereço</button>
+        <button id="gps" type="button" class="sec">Usar GPS</button>
+      </div>
+    </section>
+    <section class="card">
+      <h3>3. Vou para (onde procurar o ponto)</h3>
+      <label class="campo">Quero ficar perto de
+        <select id="regiao"></select>
+      </label>
+      <label class="campo" style="margin-top:8px">Raio da busca
+        <select id="raio">
+          <option value="2">2 km</option>
+          <option value="3.5" selected>3,5 km</option>
+          <option value="5">5 km</option>
+          <option value="8">8 km</option>
+          <option value="inf">Sem limite</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="soChave"><span>Só os meus pontos-chave<small>Sugerir apenas Trabalho, Casa, Riviera, Indaiá ou Vista Linda</small></span></label>
+      <label class="chk"><input type="checkbox" id="caminho" checked><span>Considerar o caminho até lá<small>Procura o melhor ponto ao longo do trajeto, não só no destino</small></span></label>
+      <div class="muted" style="margin-top:6px">Saindo do trabalho e indo pra casa? Marque "Saindo de: Trabalho" e "Quero ficar perto de: Casa". O app acha o melhor ponto lá e traça a rota saindo do ponto azul.</div>
+    </section>
+
+    <section class="card">
+      <h3>4. O que aparece no mapa</h3>
+      <label class="chk"><input type="checkbox" id="soAbertos" checked><span>Só restaurantes abertos<small>Depois da busca, esconde os fechados naquele horário</small></span></label>
+      <label class="chk"><input type="checkbox" id="nomes"><span>Mostrar nome do restaurante<small>Rótulo fixo em cima de cada pino</small></span></label>
+    </section>
+  </div>
+
+  </div><!-- /menu -->
+  <div id="resultado"></div>
+  <div id="ranking"></div>
+
+  <p class="muted">
+    Dados: prints do app 99Food de 06/11/2026 (horários e tipo de entrega). Posições aproximadas pelo endereço.
+    Domingo: fechamentos vêm do Google, confira no app. Avaliações do Google usadas só como referência de movimento.
+  </p>
+</main>
+<button id="btnCirc" type="button">&#128260; Circuito</button>
+<div id="cardCirc"></div>
+<div id="navBox"><div id="navTxt"></div><div id="navSub"></div><div class="navbt"><button id="navVoz" type="button">&#128266;</button><button id="navParar" type="button">&#9209; Parar</button></div></div>
+<button id="btnMenu" type="button">&#9776; Menu</button>
+
+<script>
+// Carrega o Leaflet tentando 3 origens: unpkg, cdnjs e uma pasta local (leaflet/leaflet.js)
+(function () {
+  var fontes = [
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js',
+    'leaflet/leaflet.js'
+  ];
+  function erro() {
+    var m = document.getElementById('map');
+    m.style.display = 'flex'; m.style.alignItems = 'center'; m.style.justifyContent = 'center';
+    m.style.padding = '16px'; m.style.textAlign = 'center';
+    m.textContent = 'Não consegui carregar a biblioteca do mapa (Leaflet). Verifique a internet do aparelho ou coloque os arquivos do Leaflet na pasta leaflet/ do servidor.';
+  }
+  function tentar(i) {
+    if (typeof L !== 'undefined') { iniciar(); return; }
+    if (i >= fontes.length) { erro(); return; }
+    var s = document.createElement('script');
+    s.src = fontes[i];
+    s.onload = function () { if (typeof L !== 'undefined') { iniciar(); } else { tentar(i + 1); } };
+    s.onerror = function () { tentar(i + 1); };
+    document.head.appendChild(s);
+  }
+  window.addEventListener('load', function () { tentar(0); });
+})();
+</script>
+<script>
+function iniciar() {
+// ============ DADOS ============
+// Pontos-chave (coordenadas do Google Maps). Aparecem em "Saindo de", em "Região" e como pontos de espera.
+let LOCAIS = [
+  { id:'trabalho', nome:'Trabalho',         lat:-23.82979985261922, lng:-46.11295081948176 },
+  { id:'casa',     nome:'Casa (Chácaras, aprox.)',  lat:-23.8010, lng:-46.0830 },
+  { id:'riviera',  nome:'Riviera',          lat:-23.789140279461147, lng:-46.03241131807228 },
+  { id:'indaia',   nome:'Indaiá',           lat:-23.80647467753818, lng:-46.058719109683985 },
+  { id:'vista',    nome:'Vista Linda',      lat:-23.814542201098995, lng:-46.080097870834386 }
+];
+
+const RAIO = 800;                                       // metros ao redor do ponto
+const MIN_RESTANTE = 15;                                // só conta se ainda ficar aberto 15+ min
+
+// SÓ entram restaurantes com entrega pela 99 (t:'99'). Entrega própria da loja foi descartada a pedido do usuário. rev = avaliações no Google (referência de movimento).
+// off = dias da semana fechados (0 = domingo), conforme o Google.
+let REST = [
+  { n:'Frangão',              c:'comida', lat:-23.8503135, lng:-46.1386393, t:'99',   h:['11:00-15:00'], rev:25,   a:'R. Gonçalo da Costa, 460', off:[0] },
+  { n:'Alho e Salsa',         c:'marmita', lat:-23.8461142, lng:-46.1339526, t:'99',   h:['11:00-14:30'], rev:0,    a:'R. Rafael Costabile, 164' },
+  { n:'Sottile',              c:'pizza', lat:-23.8545905, lng:-46.1368751, t:'99',   h:['11:00-23:30'], rev:340,  a:'Av. Vicente de Carvalho, 46' },
+  { n:'Canal Sushi Bar',      c:'pizza', lat:-23.8545905, lng:-46.1368751, t:'99',   h:['11:00-23:30'], rev:0,    a:'Av. Vicente de Carvalho, 46' },
+  { n:'Sagrado Paladar',      c:'comida', lat:-23.8335544, lng:-46.1335231, t:'99',   h:['11:30-15:30'], rev:290,  a:'Av. 19 de Maio, 469' },
+  { n:'Aroeira Pimenta',      c:'comida', lat:-23.8274088, lng:-46.1437184, t:'99',   h:['10:00-15:15'], rev:0,    a:'R. Manoel Gajo, 2190' },
+  { n:'Bom Gosto',            c:'comida', lat:-23.8232854, lng:-46.1160002, t:'99',   h:['11:15-15:00'], rev:47,   a:'Av. Anchieta, 4872', off:[0] },
+  { n:'ZeLu',                 c:'marmita', lat:-23.8095039, lng:-46.0787907, t:'99',   h:['10:30-14:30'], rev:87,   a:'R. João de Jesus Henrique Jr, 725', off:[0] },
+
+
+  // --- adicionados em 06/11/2026 (prints novos) ---
+  { n:'Burger King',          c:'lanche',  lat:-23.83649,   lng:-46.1295446, t:'99',   h:['11:00-23:30'], rev:2002, a:'Av. Anchieta, 2410' },
+  { n:'Hamburgueria Caiçara', c:'lanche',  lat:-23.8367022, lng:-46.133592,  t:'99',   h:['11:00-23:50'], rev:33,   a:'R. Manoel Gajo, 740', off:[2] },
+  { n:'Subway',               c:'lanche',  lat:-23.8384772, lng:-46.1326023, t:'99',   h:['10:30-21:30'], rev:1193, a:'Av. Anchieta (app: 391; Google: 2027)' },
+  { n:'Restaurante Avenidas', c:'comida',  lat:-23.8365998, lng:-46.1305214, t:'99',   h:['11:00-17:30'], rev:228,  a:'Av. Anchieta, 2307' },
+
+  // --- 2ª remessa (06/11/2026). ap:true = posição aproximada pelo bairro (endereço não achado no mapa) ---
+  { n:'Buteco do Tebinha',    c:'lanche',  lat:-23.8212255, lng:-46.1150933, t:'99',   h:['17:30-00:10'], rev:216,  a:'R. Pastor Djalma da Silva Coimbra, 647' },
+  { n:'Point do Pastel',      c:'pastel',  lat:-23.8183,    lng:-46.1097,    t:'99',   h:['19:01-23:30'], rev:0,    a:'R. B, 500, Jd. Ana Paula', ap:true },
+  { n:'Graosfort',            c:'pizza',   lat:-23.8312432, lng:-46.1212855, t:'99',   h:['14:30-21:50'], rev:563,  a:'Av. Anchieta, 3456, Maitinga' },
+  { n:'Rota 55',              c:'lanche',  lat:-23.802869,  lng:-46.0806107, t:'99',   h:['19:00-23:59'], rev:17,   a:'Av. Bruno Covas, 200' },
+  { n:'Pastel da Deh',        c:'pastel',  lat:-23.8056,    lng:-46.0790,    t:'99',   h:['18:00-22:00'], rev:0,    a:'R. Nicolau Miguel Obeidi, 1214', ap:true },
+  { n:'Loê Salgados',         c:'salgado', lat:-23.8072,    lng:-46.0555,    t:'99',   h:['11:00-23:59'], rev:0,    a:'Indaiá, 181 casa 1', ap:true },
+  { n:'Delícias e Sabor',     c:'salgado', lat:-23.8070,    lng:-46.0545,    t:'99',   h:['12:00-23:30'], rev:0,    a:'R. Antonio Rodrigues, 535, Indaiá', ap:true },
+  { n:'Dogão do Vi',          c:'lanche',  lat:-23.7960,    lng:-46.0450,    t:'99',   h:['19:00-02:30'], rev:0,    a:'R. Dr. José da Costa e Silva Sobrinho, 31, São Lourenço', ap:true },
+  { n:'McDonald\'s Riviera (RIV)',  c:'lanche',  lat:-23.789564,  lng:-46.0330838, t:'99',   h:['11:00-22:30'], rev:7484, a:'Av. Marginal, Riviera' },
+  // --- 3ª remessa (07/11/2026, prints feitos de madrugada, loja fechada). est:true = horário de fechamento ESTIMADO (print só mostrava a abertura) ---
+  { n:'Bastos Brownies',        c:'doce',    lat:-23.842442,  lng:-46.1381018, t:'99',   h:['12:00-22:00'], rev:0,   a:'R. Bartolomeu Fernandes, 713 (app mostrou "Sex 05:00"; usei horário do Google)', est:true },
+  { n:'Ateliê de Doces Plerið', c:'doce',    lat:-23.8318,    lng:-46.1225,    t:'99',   h:['12:00-18:00'], rev:0,   a:'R. Dr. Hugo Santos Silva, 470, Maitinga', ap:true, est:true },
+  { n:'Churros da Infância (Ligeirinho)', c:'doce', lat:-23.827902, lng:-46.1136511, t:'99', h:['11:15-22:45'], rev:60, a:'Av. Ney Moura Nehme, 366, Rio da Praia', off:[1] },
+  { n:'Toin do Churros',        c:'lanche',  lat:-23.8375,    lng:-46.1322,    t:'99',   h:['18:00-23:00'], rev:0,   a:'Av. Anchieta, 2141', ap:true, est:true },
+  { n:'Bolo da Madre',          c:'doce',    lat:-23.8414509, lng:-46.1341978, t:'99',   h:['11:00-19:00'], rev:49,  a:'Av. Anchieta, 1600, loja 1', off:[0] },
+  { n:'Doce Diana',             c:'sorvete', lat:-23.8169195, lng:-46.0943082, t:'99',   h:['11:00-21:00'], rev:0,   a:'R. Augusto Ribeiro Pachêco, 563, Jd. Rafael', est:true },
+  { n:'Casa de Bolos Bertioga', c:'doce',    lat:-23.8445542, lng:-46.1351442, t:'99',   h:['09:00-18:00'], rev:10,  a:'Pça. Profa. Alzira Lichti, 454, Lj 6', off:[0] },
+  { n:'Donalubolos caseiros',   c:'doce',    lat:-23.8075,    lng:-46.0640,    t:'99',   h:['14:30-19:00'], rev:0,   a:'R. Eduardo Fernandes Camacho, 224, Jd. Santa Tereza', ap:true, est:true },
+  { n:'Adega Neves',            c:'bebida',  lat:-23.8394252, lng:-46.13263,   t:'99',   h:['10:00-21:45'], rev:55,  a:'R. Dr. Rodrigues Alves, 135', off:[0] },
+  { n:'Sorveteria Marinas',     c:'sorvete', lat:-23.8146623, lng:-46.0789336, t:'99',   h:['11:00-20:00'], rev:122, a:'Av. Anchieta, 8628, Vista Linda' },
+  { n:'Salgados Mingo',         c:'salgado', lat:-23.8370399, lng:-46.1380501, t:'99',   h:['10:30-23:59'], rev:0,   a:'R. Osvaldo Cruz, 1057 B, Centro (app 25/12: seg 10:30-23:30, sáb 10:00-23:59, todo dia abre ~10:30)' },
+  { n:'Açaideira',              c:'acai',    lat:-23.7995914, lng:-46.0803858,    t:'99',   h:['18:45-22:00'], rev:0,   a:'R. Apr Seiscentos e Doze (Chácaras/Indaiá)', ap:true, est:true },
+  { n:'Point das Porções',      c:'comida',  lat:-23.815561,  lng:-46.0826204, t:'99',   h:['11:00-23:00'], rev:0,   a:'R. Gustavo da Costa Silveira, 54, Vista Linda (Google: Av. Anchieta, 8242)', ap:true, est:true },
+  { n:'Chama na chapa',         c:'lanche',  lat:-23.7980,    lng:-46.0805,    t:'99',   h:['13:00-23:00'], rev:0,   a:'R. Aprovada, 597, 1986, Chácaras (app: só abre a partir de quinta)', off:[6,0,1,2,3], ap:true, est:true },
+  { n:"Feijoada d'Andréa",      c:'comida',  lat:-23.8397,    lng:-46.1338,    t:'99',   h:['11:00-15:00'], rev:0,   a:'R. Dr. Rodrigues Alves, 530', ap:true, est:true },
+  { n:'Restaurante Tropical',   c:'comida',  lat:-23.8050,    lng:-46.0540,    t:'99',   h:['11:00-15:00'], rev:0,   a:'Av. Anchieta, 12048, Indaiá', ap:true, est:true },
+  { n:'Maré e Brasa',           c:'marmita', lat:-23.8322,    lng:-46.1230,    t:'99',   h:['10:00-19:00'], rev:0,   a:'R. Miguel Seiad Bichir, 448, Maitinga', ap:true },
+  { n:'Seu Coxinha Centro',     c:'salgado', lat:-23.848,    lng:-46.1366,    t:'99',   h:['10:00-21:45'], rev:0,   a:'Av. Anchieta, 1183', ap:true },
+  { n:'Santa comida',           c:'pizza',   lat:-23.8225,    lng:-46.1160,    t:'99',   h:['18:00-23:00'], rev:0,   a:'R. José Laurentino Santiago, 649, Jd. das Canções', ap:true, est:true },
+  { n:'Cantinho da Dalva',      c:'comida',  lat:-23.8318,    lng:-46.1450,    t:'99',   h:['12:30-23:59'], rev:0,   a:'R. Lorena Victória Camilo Miranda, 296, Jd. Vicente de Carvalho', ap:true },
+  { n:'Mrfit Bertioga',         c:'marmita', lat:-23.8310,    lng:-46.1380,    t:'99',   h:['11:00-20:00'], rev:0,   a:'SP-061, 318, Jd. Albatroz', ap:true },
+  { n:'Restaurante Rango Bom',  c:'comida',  lat:-23.8052,    lng:-46.0575,    t:'99',   h:['11:00-15:30'], rev:0,   a:'Av. Anchieta, 11558, Indaiá', ap:true },
+  { n:'Sabor de casa marmitaria', c:'marmita', lat:-23.8180,  lng:-46.1100,    t:'99',   h:['11:00-15:00'], rev:0,   a:'R. B, 365, Jd. Rio da Praia', off:[6,0], ap:true, est:true },
+  { n:'Vila Azul Restaurante',  c:'comida',  lat:-23.8316,    lng:-46.1352,    t:'99',   h:['11:30-15:00'], rev:0,   a:'Av. 19 de Maio, 791', ap:true, est:true },
+  { n:'Açaí point',             c:'acai',    lat:-23.7980,    lng:-46.0805,    t:'99',   h:['16:00-01:00'], rev:0,   a:'R. Aprovada, 597, 2976, Chácara Vista Linda', ap:true },
+  // --- 4ª remessa (07/11/2026 14h, lojas abertas = horários reais) ---
+  { n:'The Best Açaí',            c:'acai',    lat:-23.8515,    lng:-46.1385,    t:'99', h:['14:00-21:00'], rev:0, a:'Av. Anchieta, 100, Centervalle', ap:true },
+  { n:'Melkis Bertioga',          c:'acai',    lat:-23.7985,    lng:-46.0480,    t:'99', h:['12:00-22:00'], rev:0, a:'R. dos Jornalistas, 540, São Lourenço', ap:true },
+  { n:'Oh Delícia Açaí',          c:'acai',    lat:-23.8449,    lng:-46.1355,    t:'99', h:['12:00-21:00'], rev:0, a:'Av. Anchieta, 1355' },
+  { n:'Villa Mineira (conveniência)', c:'bebida', lat:-23.8414509, lng:-46.1341978, t:'99', h:['08:15-19:00'], rev:0, a:'Av. Anchieta, 1600' },
+  { n:'Sr Espetto Bertioga',      c:'lanche',  lat:-23.8045,    lng:-46.0610,    t:'99', h:['11:00-21:00'], rev:0, a:'Av. do Telégrafo, 989, Jd. Santa Tereza', ap:true },
+  { n:'Nalu Tropical',            c:'marmita', lat:-23.8545905, lng:-46.1368751, t:'99', h:['12:00-21:00'], rev:0, a:'Av. Vicente de Carvalho, 48' },
+  { n:'Super Cream',              c:'acai',    lat:-23.8310,    lng:-46.1461,    t:'99', h:['13:00-23:30'], rev:0, a:'R. Eng. José Sánches Ferrari, 909, Jd. Vicente de Carvalho' },
+  { n:'Seu Coxinha Ana Paula (Loja 3)', c:'salgado', lat:-23.8175, lng:-46.1145, t:'99', h:['13:00-20:30'], rev:0, a:'Av. Anchieta, 5569, Jd. Ana Paula', ap:true },
+  // --- 5ª remessa (25/12/2026, prints do app 99; lojas abertas = horários reais; posição aproximada pelo endereço) ---
+  { n:'Sorvetes Napoleta',        c:'sorvete', lat:-23.8330,    lng:-46.1239,    t:'99', h:['13:00-23:00'], rev:0, a:'Av. Anchieta, 3122', ap:true },
+  { n:'Fumma Burger',             c:'lanche',  lat:-23.8150,    lng:-46.0800,    t:'99', h:['13:00-22:30'], rev:0, a:'R. Luiz Otávio, 224, Vista Linda', ap:true },
+  { n:'Açaí da Jaci',             c:'acai',    lat:-23.8200,    lng:-46.1105,    t:'99', h:['15:00-23:00'], rev:0, a:'R. Samuel Alves Levino, 81, Jd. Rio da Praia', ap:true }
+];
+
+// Pontos candidatos para ficar parado
+const PONTOS_BERTIOGA = [
+  { id:'centro',   nome:'Centro (R. Gonçalo da Costa / Av. Vicente de Carvalho)', lat:-23.8500, lng:-46.1365 },
+  { id:'albatroz', nome:'Albatróz (Av. 19 de Maio, altura do nº 1000)',            lat:-23.8300, lng:-46.1400 },
+  { id:'anchieta', nome:'Av. Anchieta / Albatróz (perto do Burger King)',          lat:-23.8368, lng:-46.1318 },
+  { id:'anchcentro', nome:'Av. Anchieta, Centro (altura do nº 1400)', lat:-23.8430, lng:-46.1345 },
+  { id:'vicente', nome:'Jd. Vicente de Carvalho (R. José Sanches Ferrari)', lat:-23.8315, lng:-46.1455 },
+  { id:'maitinga', nome:'Maitinga (Av. Anchieta, altura do nº 3000)',              lat:-23.8320, lng:-46.1228 },
+  { id:'rio',      nome:'Rio da Praia (Av. Anchieta)',              lat:-23.8222, lng:-46.1155 }
+];
+// ---- Cidades: Bertioga (atual), Guarujá e Santos (ainda sem dados: alimentar com prints só de entrega 99) ----
+// Para cada cidade: rest = restaurantes 99, pontos = pontos de espera, locais = seus pontos-chave (viram pontos de espera e opções de partida/região).
+const CIDADES = {
+  bertioga: { nome:'Bertioga', centro:{ lat:-23.838,  lng:-46.135  }, zoom:13,
+              lim:{ latMin:-23.90, latMax:-23.75, lngMin:-46.22, lngMax:-45.95 }, locais:LOCAIS, pontos:PONTOS_BERTIOGA, rest:REST },
+  guaruja:  { nome:'Guarujá',  centro:{ lat:-23.993,  lng:-46.2564 }, zoom:13,
+              lim:{ latMin:-24.04, latMax:-23.93, lngMin:-46.30, lngMax:-46.14 }, locais:[], pontos:[], rest:[] },
+  santos:   { nome:'Santos',   centro:{ lat:-23.9608, lng:-46.3336 }, zoom:13,
+              lim:{ latMin:-24.00, latMax:-23.90, lngMin:-46.42, lngMax:-46.29 }, locais:[], pontos:[], rest:[] }
+};
+let CIDADE_ID = 'bertioga';
+const dentroDe = (lim, la, ln) => la > lim.latMin && la < lim.latMax && ln > lim.lngMin && ln < lim.lngMax;
+const cidadeDoPonto = pt => Object.keys(CIDADES).find(id => dentroDe(CIDADES[id].lim, pt.lat, pt.lng)) || null;
+function montaPontos(c) {
+  return c.pontos.concat(c.locais.map(l => ({ id:l.id, nome:l.nome + ' (seu ponto-chave)', lat:l.lat, lng:l.lng, chave:true })));
+}
+let PONTOS = montaPontos(CIDADES.bertioga);
+
+// distância (m) de um ponto até o segmento a->b (aproximação plana, ok para distâncias de cidade)
+function distSeg(p, a, b) {
+  const k = Math.cos(a.lat * Math.PI / 180) * 111320, m = 110540;
+  const px = (p.lng - a.lng) * k, py = (p.lat - a.lat) * m;
+  const bx = (b.lng - a.lng) * k, by = (b.lat - a.lat) * m;
+  const L2 = bx * bx + by * by;
+  let t = L2 ? (px * bx + py * by) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - t * bx, py - t * by);
+}
+// corredor = { a: origem, b: destino, km: largura } -> também vale qualquer ponto ao longo do caminho
+function candidatosPontos(centro, raioKm, soChave, corredor) {
+  return PONTOS.filter(p => (!soChave || p.chave) &&
+    (!centro || distM(p, centro) <= raioKm * 1000 || (corredor && distSeg(p, corredor.a, corredor.b) <= corredor.km * 1000)));
+}
+
+// ============ FUNÇÕES ============
+const DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+
+function parseIntervalo(s) {
+  const [a, b] = s.split('-');
+  const f = x => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };
+  return [f(a), f(b)];
+}
+
+// minutos que ainda faltam para fechar (0 se fechado)
+function restante(r, dia, min) {
+  const off = r.off || [];
+  for (const iv of r.h) {
+    const [s, e] = parseIntervalo(iv);
+    if (e > s) {
+      if (!off.includes(dia) && min >= s && min < e) return e - min;
+    } else { // passa da meia-noite
+      if (!off.includes(dia) && min >= s) return e + 1440 - min;
+      if (!off.includes((dia + 6) % 7) && min < e) return e - min;
+    }
+  }
+  return 0;
+}
+
+function distM(a, b) {
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+// Peso por tipo de comida e período (padrão geral do delivery brasileiro, não dado do seu app).
+// Ajuste os números aqui conforme os pedidos reais que você for anotando.
+const PESOS = {
+  noite:  { lanche: 1.3, pizza: 1.3, japones: 1.0, pastel: 1.0, bebida: 1.2, sorvete: 0.7, acai: 0.8, doce: 0.6, salgado: 0.6, comida: 0.5, marmita: 0.3 }, // a partir das 18h (e madrugada)
+  almoco: { lanche: 1.0, pizza: 0.8, japones: 0.8, pastel: 0.8, bebida: 0.4, sorvete: 0.5, acai: 0.5, doce: 0.4, salgado: 0.8, comida: 1.2, marmita: 1.2 }, // 10h às 14h59
+  tarde:  { lanche: 1.0, pizza: 0.8, japones: 0.8, pastel: 1.0, bebida: 0.6, sorvete: 1.2, acai: 1.0, doce: 1.0, salgado: 1.2, comida: 0.8, marmita: 0.6 }  // 15h às 17h59
+};
+function periodo(min) {
+  if (min >= 18 * 60 || min < 5 * 60) return 'noite';
+  if (min >= 15 * 60) return 'tarde';
+  return 'almoco';
+}
+function peso(r, min) { return (PESOS[periodo(min)][r.c]) || 1; }
+
+function avaliar(incluirLoja, dia, min, centro, raioKm, soChave, corredor) {
+  const abertos = REST.filter(r => (incluirLoja || r.t === '99') && restante(r, dia, min) >= MIN_RESTANTE);
+  const candidatos = candidatosPontos(centro, raioKm, soChave, corredor);
+  return candidatos.map(p => {
+    const perto = abertos.filter(r => distM(p, r) <= RAIO);
+    const score = perto.reduce((s, r) => s + peso(r, min) * (1 + Math.log10(1 + r.rev)), 0);
+    return { ...p, perto, score };
+  }).sort((a, b) => b.score - a.score);
+}
+
+const fmtHora = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+// ============ MAPA ============
+const map = L.map('map', { zoomControl: false }).setView([-23.838, -46.135], 13);
+L.control.zoom({ position: 'bottomright', zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(map);
+// Botão no mapa: recentraliza no ponto azul (a posição de partida)
+const BtnCentrar = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd: function () {
+    const box = L.DomUtil.create('div', 'leaflet-bar leaflet-control btn-centrar');
+    const a = L.DomUtil.create('a', '', box);
+    a.href = '#'; a.title = 'Centralizar no ponto azul (minha posição)'; a.setAttribute('role', 'button'); a.innerHTML = '&#9678;';
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.on(a, 'click', function (e) {
+      L.DomEvent.preventDefault(e);
+      if (typeof centralizarNoAzul === 'function') centralizarNoAzul();
+    });
+    return box;
+  }
+});
+new BtnCentrar().addTo(map);
+// Mapa base com 3 provedores: se um falhar (4+ blocos com erro), troca para o próximo
+// Esri primeiro: o OpenStreetMap bloqueia (403) página aberta como arquivo local (file://) e o CARTO passou a exigir chave de API
+const TILES = [
+  { u: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', o: { maxZoom: 19, attribution: 'Tiles &copy; Esri' } },
+  { u: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o: { maxZoom: 19, attribution: '&copy; OpenStreetMap' } },
+  { u: 'https://a.tile.openstreetmap.de/{z}/{x}/{y}.png', o: { maxZoom: 18, attribution: '&copy; OpenStreetMap' } }
+];
+let tiIdx = 0, camadaTile = null, errosTile = 0;
+function usarTile(i) {
+  if (camadaTile) map.removeLayer(camadaTile);
+  errosTile = 0;
+  camadaTile = L.tileLayer(TILES[i].u, TILES[i].o).addTo(map);
+  camadaTile.on('tileerror', () => {
+    errosTile++;
+    if (errosTile === 4) {
+      if (tiIdx < TILES.length - 1) { tiIdx++; usarTile(tiIdx); }
+      else { document.getElementById('dica').textContent = 'Mapa de fundo indisponível (sem acesso aos servidores de mapa). Os pontos e a rota seguem valendo; use o botão do Google Maps.'; }
+    }
+  });
+}
+usarTile(0);
+
+const camadaRest = L.layerGroup().addTo(map);
+let filtroAberto = null; // {dia, min} da última busca: com a opção marcada, só os restaurantes abertos nesse horário aparecem
+function desenhaMarcadores() {
+  camadaRest.clearLayers();
+  const so = document.getElementById('soAbertos');
+  REST.forEach(r => {
+    if (so && so.checked && filtroAberto && restante(r, filtroAberto.dia, filtroAberto.min) <= 0) return;
+    L.circleMarker([r.lat, r.lng], {
+      radius: 8, weight: 2, color: '#1c1f24', fillColor: '#f5b800', fillOpacity: .95
+    }).addTo(camadaRest).bindPopup(
+      '<b>' + r.n + '</b><br>' + r.a + '<br>' + (r.h.join(' e ') || 'horário não informado') +
+      '<br>Entrega 99 · ' + r.c + (r.ap ? '<br><i>posição aproximada (bairro)</i>' : '') + (r.est ? '<br><i>fechamento estimado (print sem horário completo)</i>' : '')
+    ).bindTooltip(String(r.n).replace(/&/g,'&amp;').replace(/</g,'&lt;'), {
+      permanent: true, direction: 'top', offset: [0, -6],
+      className: 'rotulo r99' + (r.ap ? ' aprox' : '')
+    });
+  });
+}
+desenhaMarcadores();
+
+function aplicaNomes() {
+  var on = document.getElementById('nomes').checked;
+  document.getElementById('map').classList.toggle('sem-nomes', !on);
+  try { localStorage.setItem('mostrarNomes', on ? '1' : '0'); } catch (e) {}
+}
+try { if (localStorage.getItem("mostrarNomes") === "1") document.getElementById("nomes").checked = true; } catch (e) {}
+document.getElementById('nomes').addEventListener('change', aplicaNomes);
+aplicaNomes();
+
+
+// Marcador desenhado com CSS (não depende das imagens do Leaflet, que podem não carregar)
+const iconeInicio = L.divIcon({
+  className: '',
+  html: '<div style="width:22px;height:22px;border-radius:50%;background:#1b6ef3;border:3px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.6)"></div>',
+  iconSize: [22, 22], iconAnchor: [11, 11]
+});
+let marcadorInicio = L.marker([LOCAIS[0].lat, LOCAIS[0].lng], { icon: iconeInicio, draggable: true, title: 'Sua posição (arraste)' }).addTo(map);
+marcadorInicio.bindPopup('Sua posição. Arraste para mudar.');
+let inicio = { lat: LOCAIS[0].lat, lng: LOCAIS[0].lng };
+marcadorInicio.on('dragend', () => {
+  const p = marcadorInicio.getLatLng();
+  inicio = { lat: p.lat, lng: p.lng };
+});
+
+// Botão "centralizar no ponto azul" (canto inferior direito, acima do zoom)
+const ControleCentro = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd: function () {
+    const div = L.DomUtil.create('div', 'leaflet-bar btn-centro');
+    const a = L.DomUtil.create('a', '', div);
+    a.href = '#'; a.title = 'Centralizar no ponto azul'; a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Centralizar no ponto azul');
+    a.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.on(a, 'click', function (e) {
+      L.DomEvent.preventDefault(e);
+      map.setView(marcadorInicio.getLatLng(), Math.max(map.getZoom(), 15));
+    });
+    return div;
+  }
+});
+new ControleCentro().addTo(map);
+
+const camadaAlvo = L.layerGroup().addTo(map);
+const camadaRota = L.layerGroup().addTo(map);
+const camadaCirc = L.layerGroup().addTo(map);
+let ultimo = null; // última busca bem-sucedida (para o circuito)
+
+// ============ UI ============
+const $ = id => document.getElementById(id);
+const agora = new Date();
+$('hora').value = fmtHora(agora.getHours() * 60 + agora.getMinutes());
+$('dia').value = String(agora.getDay());
+if (!window.isSecureContext) {
+  $('dica').textContent = 'Dica: o GPS só funciona em HTTPS. Sem ele, arraste o marcador azul para a sua posição (começa no trabalho).';
+}
+
+let gpsFalhou = false;
+function avisoGps(t) {
+  const d = $('erroJs'); d.style.display = 'block'; d.style.background = '#8a5a00'; d.textContent = t;
+  setTimeout(() => { d.style.display = 'none'; }, 8000);
+}
+// se o GPS falhou na abertura (ex.: pedido de permissão ignorado), tenta de novo no primeiro toque na tela
+document.addEventListener('pointerdown', () => { if (gpsFalhou) { gpsFalhou = false; $('gps').click(); } }, { once: false });
+$('gps').addEventListener('click', () => {
+  const dica = $('dica');
+  if (!window.isSecureContext) {
+    dica.textContent = 'GPS bloqueado: o navegador só libera localização em HTTPS (ou em localhost). Arraste o marcador azul até onde você está.';
+    return;
+  }
+  if (!navigator.geolocation) { dica.textContent = 'Este aparelho/navegador não oferece localização. Arraste o marcador azul.'; return; }
+  dica.textContent = 'Buscando sua localização...';
+  const ok = pos => {
+    inicio = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    $('origem').value = 'agora';
+    marcadorInicio.setLatLng([inicio.lat, inicio.lng]);
+    map.setView([inicio.lat, inicio.lng], 15);
+    dica.textContent = 'Localização encontrada (precisão ~' + Math.round(pos.coords.accuracy) + ' m).';
+    ajustaCidade();
+  };
+  const falha = err => {
+    const msg = { 1: 'Permissão negada: libere a localização do site nas configurações do navegador e do celular.',
+                  2: 'Posição indisponível: ligue o GPS do celular e tente de novo ao ar livre.',
+                  3: 'Demorou demais: tente de novo com o GPS ligado.' }[err.code] || 'Não consegui a localização.';
+    dica.textContent = msg + ' Ou arraste o marcador azul.';
+    avisoGps('GPS não pegou: ' + msg);
+    gpsFalhou = true;
+  };
+  // 1ª tentativa: alta precisão; se demorar ou falhar (não for permissão), tenta de novo com precisão normal (rede/wifi)
+  navigator.geolocation.getCurrentPosition(ok, err => {
+    if (err.code === 1) return falha(err);
+    navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 });
+});
+// ---- menu recolhível: botão fixo na tela; recolhe sozinho após cada busca ----
+function menuAberto(ab, rolar) {
+  $('menu').classList.toggle('fechado', !ab);
+  document.body.classList.toggle('so-mapa', !ab);
+  $('btnMenu').innerHTML = ab ? '&#10005; Fechar menu' : '&#9776; Abrir menu';
+  setTimeout(() => map.invalidateSize(), 50);
+  window.scrollTo(0, 0);
+  if (ab && rolar) setTimeout(() => window.scrollTo({ top: document.querySelector('main').offsetTop - 10, behavior: 'smooth' }), 80);
+}
+$('btnMenu').addEventListener('click', () => menuAberto($('menu').classList.contains('fechado'), true));
+$('go').addEventListener('click', () => { limpaCirc(); menuAberto(false, true); });
+function limpaCirc() {
+  pararNav(); camadaCirc.clearLayers(); ultimo = null;
+  $('btnCirc').style.display = 'none'; $('cardCirc').style.display = 'none';
+}
+menuAberto(true, false);
+// ---- Circuito: volta fechada passando na frente dos melhores restaurantes dos pontos 1 e 2 ----
+async function fazerCircuito() {
+  if (!ultimo) return;
+  pararNav();
+  const card = $('cardCirc');
+  card.style.display = 'block'; card.innerHTML = 'Montando o circuito...';
+  camadaCirc.clearLayers();
+  // restaurantes abertos nos 2 melhores pontos, sem repetir, os mais fortes primeiro
+  // circuito de ~4 a 5 km: começa SEMPRE na estrela 1 e passa pelas estrelas mais próximas dela
+  // (4 pontos; se a volta passar de ~6,5 km tira o mais distante, se ficar abaixo de ~3,5 km põe mais um)
+  const estr = ultimo.pts;
+  const ponto1 = estr[0];
+  const maisPerto = (pt) => pt.perto.slice().sort((x, y) => distM(pt, x) - distM(pt, y))[0]; // restaurante aberto mais perto da estrela = rua onde passar
+  const outras = estr.slice(1).sort((x, y) => distM(ponto1, x) - distM(ponto1, y));
+  const ordenar = (pts) => {
+    const lst = pts.map((pt, i) => ({ pt: pt, r: maisPerto(pt), est: estr.indexOf(pt) + 1 }));
+    const o = [lst[0]], rs = lst.slice(1);
+    while (rs.length) { const at = o[o.length - 1].r; rs.sort((u, v) => distM(at, u.r) - distM(at, v.r)); o.push(rs.shift()); }
+    const cp = z => z.reduce((t, q, i) => t + distM(q.r, z[(i + 1) % z.length].r), 0);
+    let mel = true;
+    while (mel) { mel = false;
+      for (let i = 1; i < o.length - 1; i++) for (let j = i + 1; j < o.length; j++) {
+        const nv = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1));
+        if (cp(nv) < cp(o) - 1) { o.splice(0, o.length, ...nv); mel = true; }
+      } }
+    return { o: o, km: cp(o) * 1.2 / 1000 }; // 1,2 = ruas são mais longas que a linha reta
+  };
+  let esc = [ponto1].concat(outras.slice(0, 3)), res = ordenar(esc);
+  while (res.km > 6.5 && esc.length > 3) { esc = esc.slice(0, -1); res = ordenar(esc); }
+  if (res.km < 3.5 && outras.length > esc.length - 1) { const t = ordenar(esc.concat([outras[esc.length - 1]])); if (t.km <= 6.5) { esc = esc.concat([outras[esc.length - 1]]); res = t; } }
+  let ord = res.o.map(x => x.r);
+  const estDe = {}; res.o.forEach(x => { estDe[x.r.n] = x.est; });
+  if (ord.length < 2) { card.innerHTML = 'Poucos pontos com restaurante aberto para montar um circuito.'; return; }
+  const comp = o => o.reduce((t, q, i) => t + distM(q, o[(i + 1) % o.length]), 0);
+  const lista = ord.concat([ord[0]]); // fecha a volta
+  const gmWay = ord.slice(1).slice(0, 9).map(q => q.lat + ',' + q.lng).join('|');
+  const gm = 'https://www.google.com/maps/dir/?api=1&destination=' + ord[0].lat + ',' + ord[0].lng +
+    '&waypoints=' + gmWay + '&travelmode=bicycling';
+  let info = '', rt = null;
+  try {
+    rt = await rotaOSRM(lista);
+    desenhaCirc(rt.coords, true);
+    info = 'Uma volta: <b>' + (rt.distance / 1000).toFixed(1) + ' km</b>, cerca de <b>' + Math.max(1, Math.round(rt.duration / 60)) + ' min</b>.';
+  } catch (e) {
+    L.polyline(lista.map(q => [q.lat, q.lng]), { color: '#e8590c', weight: 5, dashArray: '8 8' }).addTo(camadaCirc);
+    map.fitBounds(lista.map(q => [q.lat, q.lng]), { padding: [40, 40] });
+    info = 'Sem rota pelas ruas agora (serviço fora). Linha reta: <b>' + (comp(ord) / 1000).toFixed(1) + ' km</b> por volta.';
+  }
+  ord.forEach((q, i) => L.marker([q.lat, q.lng], { icon: L.divIcon({ className: '', html: '<div style="background:#e8590c;color:#fff;border-radius:50%;width:24px;height:24px;line-height:24px;text-align:center;font-weight:700;font-size:13px;border:2px solid #fff">' + (i + 1) + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] }) })
+    .addTo(camadaCirc).bindPopup('<b>' + (i + 1) + '. ' + q.n + '</b>'));
+  circ = { ord: ord, lista: lista, rt: rt };
+  card.innerHTML = '<button class="x" id="fechaCirc" type="button">&times;</button><h2>Circuito pelas estrelas ' + res.o.map(x => x.est).join(' → ') + ' (começa na 1)</h2>' + info +
+    '<ol>' + ord.map(q => '<li>' + q.n + ' <span class="muted">(estrela ' + estDe[q.n] + ')</span></li>').join('') + '</ol>' +
+    (rt ? '<button class="btn" id="navIr" type="button">&#9654; Navegar aqui (GPS com voz)</button> ' +
+          '<button class="btn" id="gpxBaixar" type="button" style="background:#555">Baixar GPX</button> ' : '') +
+    '<a class="btn" style="background:#555" target="_blank" rel="noopener" href="' + gm + '">Google Maps</a>';
+  $('fechaCirc').addEventListener('click', () => { card.style.display = 'none'; });
+  if (rt) { $('navIr').addEventListener('click', iniciarNav); $('gpxBaixar').addEventListener('click', baixarGpx); }
+}
+let circ = null, linhaCirc = null;
+function desenhaCirc(coords, ajusta) {
+  if (linhaCirc) camadaCirc.removeLayer(linhaCirc);
+  linhaCirc = L.polyline(coords.map(c => [c[1], c[0]]), { color: '#e8590c', weight: 6, opacity: .9 }).addTo(camadaCirc);
+  if (ajusta) map.fitBounds(linhaCirc.getBounds(), { padding: [40, 40] });
+}
+// rota de bike com passo a passo (OSRM)
+async function rotaOSRM(pts) {
+  const url = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike/' + pts.map(q => q.lng + ',' + q.lat).join(';') +
+    '?overview=full&geometries=geojson&steps=true';
+  const d = await (await fetch(url)).json();
+  if (!d.routes || !d.routes.length) throw new Error('sem rota');
+  const r = d.routes[0], steps = [];
+  (r.legs || []).forEach((lg, li) => (lg.steps || []).forEach(st => steps.push({
+    leg: li, type: st.maneuver.type, mod: st.maneuver.modifier || '', exit: st.maneuver.exit,
+    nome: st.name || '', dist: st.distance, lat: st.maneuver.location[1], lng: st.maneuver.location[0] })));
+  return { coords: r.geometry.coordinates, steps: steps, distance: r.distance, duration: r.duration };
+}
+function baixarGpx() {
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const g = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Pontos de entrega" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+    circ.ord.map((q, i) => '<wpt lat="' + q.lat + '" lon="' + q.lng + '"><name>' + (i + 1) + ' ' + esc(q.n) + '</name></wpt>').join('\n') +
+    '\n<trk><name>Circuito de entregas</name><trkseg>\n' +
+    circ.rt.coords.map(c => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('\n') + '\n</trkseg></trk>\n</gpx>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([g], { type: 'application/gpx+xml' }));
+  a.download = 'circuito-entregas.gpx';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---- Navegação com GPS dentro do app (voz + passo a passo + refaz a rota se sair dela) ----
+let nav = null;
+const marcadorNav = L.circleMarker([0, 0], { radius: 9, color: '#fff', weight: 3, fillColor: '#1b6ef3', fillOpacity: 1 });
+function textoManobra(s, nomeParada) {
+  const lado = { 'left': 'à esquerda', 'right': 'à direita', 'slight left': 'levemente à esquerda', 'slight right': 'levemente à direita',
+                 'sharp left': 'bem fechado à esquerda', 'sharp right': 'bem fechado à direita', 'straight': 'em frente', 'uturn': 'retornando' }[s.mod] || '';
+  const via = s.nome ? ' na ' + s.nome : '';
+  switch (s.type) {
+    case 'arrive': return 'Chegou em ' + (nomeParada || 'o restaurante');
+    case 'depart': return 'Siga' + (s.mod ? ' ' + lado : '') + via;
+    case 'roundabout': case 'rotary': case 'roundabout turn': return 'Na rotatória, pegue a ' + (s.exit || '') + 'ª saída' + via;
+    case 'fork': return 'Mantenha-se ' + (lado || 'em frente') + via;
+    case 'merge': return 'Entre ' + (lado || 'em frente') + via;
+    case 'turn': case 'end of road': case 'on ramp': case 'off ramp':
+      return s.mod === 'uturn' ? 'Faça o retorno' + via : 'Vire ' + lado + via;
+    default: return 'Siga em frente' + via;
+  }
+}
+function falar(t) {
+  if (!nav || !nav.voz || !window.speechSynthesis) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; speechSynthesis.speak(u); } catch (e) {}
+}
+function distRota(pos, coords) {
+  let m = Infinity;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const d = distSeg(pos, { lat: coords[i][1], lng: coords[i][0] }, { lat: coords[i + 1][1], lng: coords[i + 1][0] });
+    if (d < m) m = d;
+  }
+  return m;
+}
+async function iniciarNav() {
+  if (!circ || !circ.rt) return;
+  if (!window.isSecureContext || !navigator.geolocation) {
+    $('cardCirc').insertAdjacentHTML('beforeend', '<div class="muted" style="margin-top:6px">A navegação por GPS só funciona em HTTPS. Use "Baixar GPX" ou "Google Maps".</div>');
+    return;
+  }
+  $('cardCirc').style.display = 'none'; $('btnCirc').style.display = 'none';
+  nav = { lista: circ.lista.slice(), rt: circ.rt, k: 0, falou: {}, fora: 0, voz: true, refazendo: false, ult: null };
+  marcadorNav.addTo(camadaCirc);
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { nav.wl = w; }).catch(() => {}); } catch (e) {}
+  $('navBox').style.display = 'block'; $('navTxt').textContent = 'Procurando sua posição...';
+  nav.watch = navigator.geolocation.watchPosition(atualizaNav, e => { $('navTxt').textContent = 'GPS indisponível. Ligue a localização do celular.'; },
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  falar('Navegação iniciada');
+}
+function pararNav() {
+  if (!nav) { $('navBox').style.display = 'none'; return; }
+  try { navigator.geolocation.clearWatch(nav.watch); } catch (e) {}
+  try { nav.wl && nav.wl.release(); } catch (e) {}
+  try { speechSynthesis.cancel(); } catch (e) {}
+  camadaCirc.removeLayer(marcadorNav);
+  nav = null; $('navBox').style.display = 'none';
+  if (ultimo) $('btnCirc').style.display = 'block';
+}
+async function refazNav(pos, lista) {
+  if (!nav || nav.refazendo) return;
+  nav.refazendo = true;
+  try {
+    const rt = await rotaOSRM(lista);
+    if (!nav) return;
+    nav.rt = rt; nav.lista = lista; nav.k = 0; nav.falou = {}; nav.fora = 0;
+    desenhaCirc(rt.coords, false);
+  } catch (e) { /* tenta de novo no próximo ponto de GPS */ }
+  if (nav) nav.refazendo = false;
+}
+function atualizaNav(p) {
+  if (!nav) return;
+  const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  marcadorNav.setLatLng([pos.lat, pos.lng]);
+  map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 17), { animate: true });
+  if (nav.refazendo) return;
+  // primeira leitura do GPS: a rota passa a sair de onde você está até o 1º restaurante e depois segue o circuito
+  if (!nav.iniciada) { nav.iniciada = true; $('navTxt').textContent = 'Calculando a rota a partir de você...'; refazNav(pos, [pos].concat(circ.lista)); return; }
+  const st = nav.rt.steps;
+  // fora da rota (mais de 100 m por 3 leituras seguidas): recalcula pelos restaurantes que faltam
+  if (distRota(pos, nav.rt.coords) > 100) {
+    nav.fora++;
+    if (nav.fora >= 3) {
+      const leg = st[Math.min(nav.k, st.length - 1)].leg;
+      $('navTxt').textContent = 'Recalculando a rota...'; falar('Recalculando');
+      refazNav(pos, [pos].concat(nav.lista.slice(leg + 1)));
+      return;
+    }
+  } else nav.fora = 0;
+  // avança as manobras já cumpridas
+  while (nav.k < st.length - 1) {
+    const s = st[nav.k], d = distM(pos, s);
+    if (s.type === 'depart' && nav.k > 0) { nav.k++; continue; } // saída de uma parada: já conta na chegada anterior
+    // se o GPS pulou trechos, aceita qualquer uma das próximas manobras que esteja a menos de 25 m
+    let alvo = -1;
+    for (let j = nav.k; j < Math.min(st.length - 1, nav.k + 6); j++) if (distM(pos, st[j]) < 25) alvo = j;
+    if (alvo < 0) break;
+    for (let j = nav.k; j <= alvo; j++) if (st[j].type === 'arrive') falar(textoManobra(st[j], nav.lista[st[j].leg + 1] && nav.lista[st[j].leg + 1].n));
+    nav.k = alvo + 1;
+  }
+  const s = st[nav.k], d = distM(pos, s);
+  const nomeParada = nav.lista[s.leg + 1] && nav.lista[s.leg + 1].n;
+  // última chegada: volta a começar o circuito sem parar (continua rodando)
+  if (nav.k >= st.length - 1 && s.type === 'arrive' && d < 30) {
+    falar('Volta completa. Iniciando outra volta.');
+    const o = circ.ord; refazNav(pos, [pos].concat(o.slice(1), [o[0]]));
+    return;
+  }
+  const txt = (s.type === 'arrive' && d > 40) ? 'Siga até ' + (nomeParada || 'o restaurante') : textoManobra(s, nomeParada);
+  $('navTxt').innerHTML = '<b>' + (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m') + '</b><br>' + txt;
+  const prox = nav.lista[s.leg + 1];
+  $('navSub').textContent = prox ? 'Próximo restaurante: ' + prox.n : '';
+  if (d <= 120 && !nav.falou[nav.k]) { nav.falou[nav.k] = 1; falar((s.type === 'arrive' ? '' : 'Em ' + Math.round(d / 10) * 10 + ' metros, ') + txt.charAt(0).toLowerCase() + txt.slice(1)); }
+}
+$('navParar').addEventListener('click', pararNav);
+$('navVoz').addEventListener('click', () => { if (nav) { nav.voz = !nav.voz; $('navVoz').textContent = nav.voz ? '🔊' : '🔇'; if (!nav.voz) try { speechSynthesis.cancel(); } catch (e) {} } });
+$('btnCirc').addEventListener('click', fazerCircuito);
+$('soAbertos').addEventListener('change', desenhaMarcadores);
+
+// ---- atualização automática a cada 30 min (com o menu fechado e sem navegação em andamento) ----
+let ultimaBusca = Date.now();
+$('go').addEventListener('click', () => { ultimaBusca = Date.now(); const t = new Date(); $('autoInfo').textContent = 'Última busca: ' + fmtHora(t.getHours() * 60 + t.getMinutes()); });
+setInterval(() => {
+  if (!$('auto').checked || nav || !$('menu').classList.contains('fechado')) return;
+  if (Date.now() - ultimaBusca < 30 * 60 * 1000) return;
+  ultimaBusca = Date.now(); // evita repetir se algo falhar
+  const t = new Date();
+  $('hora').value = fmtHora(t.getHours() * 60 + t.getMinutes());
+  $('dia').value = String(t.getDay());
+  if ($('origem').value === 'agora' && window.isSecureContext && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      inicio = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      marcadorInicio.setLatLng([inicio.lat, inicio.lng]); ajustaCidade();
+      $('go').click();
+    }, () => $('go').click(), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  } else $('go').click();
+}, 30000);
+// por padrão, começa pelo ponto onde você está (GPS); se não der, fica no trabalho
+if (window.isSecureContext && navigator.geolocation) $('gps').click();
+
+
+// ---- Origem: trabalho / casa / endereço digitado ----
+function preencheSelects() {
+  const og = $('origem'), rg = $('regiao');
+  og.innerHTML = ''; rg.innerHTML = '';
+  og.add(new Option('Onde estou agora (perto do ponto azul)', 'agora'));
+  rg.add(new Option('Onde estou agora (perto do ponto azul)', 'perto'));
+  LOCAIS.forEach(l => { og.add(new Option(l.nome, l.id)); rg.add(new Option(l.nome, l.id)); });
+  og.add(new Option('Outro endereço (digitar)', 'outro'));
+  rg.add(new Option('Qualquer lugar (o melhor da cidade toda)', 'todas'));
+  og.value = 'agora'; rg.value = LOCAIS.some(l => l.id === 'trabalho') ? 'trabalho' : 'perto';
+}
+preencheSelects();
+
+function irPara(pt, rotulo) {
+  inicio = { lat: pt.lat, lng: pt.lng };
+  marcadorInicio.setLatLng([pt.lat, pt.lng]);
+  map.setView([pt.lat, pt.lng], 15);
+  if (rotulo) $('dica').textContent = 'Saindo de: ' + rotulo + '.';
+}
+async function geoEm(q, c) {
+  const consulta = q.toLowerCase().includes(c.nome.toLowerCase()) ? q : q + ', ' + c.nome + ', SP';
+  const lim = c.lim, dentro = (la, ln) => dentroDe(lim, la, ln);
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=br' +
+      '&viewbox=' + lim.lngMin + ',' + lim.latMax + ',' + lim.lngMax + ',' + lim.latMin + '&accept-language=pt-BR&q=' + encodeURIComponent(consulta));
+    const j = await r.json();
+    const ok = j.find(x => dentro(+x.lat, +x.lon));
+    if (ok) return { lat: +ok.lat, lng: +ok.lon, nome: ok.display_name };
+  } catch (e) { /* tenta o próximo */ }
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=5&lat=' + c.centro.lat + '&lon=' + c.centro.lng + '&q=' + encodeURIComponent(consulta));
+    const j = await r.json();
+    const ok = (j.features || []).find(f => dentro(f.geometry.coordinates[1], f.geometry.coordinates[0]));
+    if (ok) {
+      const pr = ok.properties || {};
+      return { lat: ok.geometry.coordinates[1], lng: ok.geometry.coordinates[0],
+               nome: [pr.name, pr.street, pr.housenumber, pr.district || pr.suburb, pr.city].filter(Boolean).join(', ') };
+    }
+  } catch (e) { /* sem rede */ }
+  return null;
+}
+// procura primeiro na cidade escolhida, depois nas outras
+async function geocodificar(q) {
+  const ordem = [CIDADE_ID].concat(Object.keys(CIDADES).filter(id => id !== CIDADE_ID));
+  for (const id of ordem) { const r = await geoEm(q, CIDADES[id]); if (r) return r; }
+  return null;
+}
+
+// ---- Trocar de cidade ----
+function trocarCidade(id, manterMarcador) {
+  const c = CIDADES[id];
+  CIDADE_ID = id; REST = c.rest; LOCAIS = c.locais; PONTOS = montaPontos(c);
+  $('cidade').value = id;
+  camadaAlvo.clearLayers(); camadaRota.clearLayers();
+  $('resultado').innerHTML = ''; $('ranking').innerHTML = '';
+  desenhaMarcadores(); preencheSelects();
+  if (!manterMarcador) {
+    const pt = LOCAIS[0] || c.centro;
+    inicio = { lat: pt.lat, lng: pt.lng };
+    marcadorInicio.setLatLng([pt.lat, pt.lng]);
+    map.setView([pt.lat, pt.lng], c.zoom);
+  }
+  $('dica').textContent = 'Cidade: ' + c.nome + '.';
+  if (!REST.length) {
+    $('resultado').innerHTML = '<div class="card alerta"><h2>' + c.nome + ': ainda sem restaurantes</h2>' +
+      'Mande os prints do app 99Food (só os de entrega 99) e os endereços dos seus pontos-chave daqui que eu cadastro. ' +
+      'Enquanto isso o app não traça rota para outra cidade.</div>';
+  }
+}
+// se a posição (GPS, endereço ou marcador arrastado) cair em outra cidade, troca a cidade sozinho
+function ajustaCidade() {
+  const id = cidadeDoPonto(inicio);
+  if (id && id !== CIDADE_ID) {
+    trocarCidade(id, true);
+    $('dica').textContent = 'Você está em ' + CIDADES[id].nome + ': troquei a cidade automaticamente.';
+  } else if (!id) {
+    $('dica').textContent = 'Esse ponto está fora de Bertioga, Guarujá e Santos.';
+  }
+}
+function centralizarNoAzul() {
+  map.setView([inicio.lat, inicio.lng], Math.max(map.getZoom(), 15));
+  marcadorInicio.openPopup();
+}
+$('cidade').addEventListener('change', () => trocarCidade($('cidade').value, false));
+
+$('origem').addEventListener('change', () => {
+  const v = $('origem').value;
+  const loc = LOCAIS.find(l => l.id === v);
+  if (v === 'agora') {
+    if (window.isSecureContext && navigator.geolocation) $('gps').click();
+    else $('dica').textContent = 'Saindo de onde o ponto azul está. Arraste-o até onde você está.';
+  }
+  else if (loc) irPara(loc, loc.nome);
+  else { $('endereco').focus(); $('dica').textContent = 'Digite o endereço de onde você está e toque em "Buscar endereço".'; }
+});
+
+async function buscarEndereco() {
+  const q = $('endereco').value.trim();
+  const dica = $('dica');
+  if (!q) { dica.textContent = 'Digite um endereço primeiro.'; return; }
+  $('origem').value = 'outro';
+  dica.textContent = 'Procurando "' + q + '"...';
+  const r = await geocodificar(q);
+  if (!r) {
+    dica.textContent = 'Não achei esse endereço (Bertioga, Guarujá ou Santos; ou o servidor de busca está sem acesso). Tente só a rua e o bairro, ou arraste o marcador azul até o local.';
+    return;
+  }
+  irPara(r, r.nome + ' (confira o marcador azul; se estiver errado, arraste)');
+  ajustaCidade();
+}
+$('buscaend').addEventListener('click', buscarEndereco);
+$('endereco').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscarEndereco(); } });
+marcadorInicio.on('dragend', () => { $('origem').value = 'agora'; ajustaCidade(); });
+
+function listaRest(arr) {
+  return arr.map(r => '<span class="' + (r.t === '99' ? 'tag99' : 'tagloja') + '">' + (r.t === '99' ? '99' : 'loja') + '</span> ' + r.n).join('<br>');
+}
+
+$('go').addEventListener('click', async () => {
+  const [hh, mm] = ($('hora').value || '12:00').split(':').map(Number);
+  const min = hh * 60 + mm, dia = Number($('dia').value);
+  const cid = CIDADES[CIDADE_ID];
+  if (!REST.length) {
+    camadaAlvo.clearLayers(); camadaRota.clearLayers(); $('ranking').innerHTML = '';
+    $('resultado').innerHTML = '<div class="card alerta"><h2>' + cid.nome + ': ainda sem restaurantes</h2>Mande os prints (só entrega 99) e os endereços dessa cidade para eu cadastrar.</div>';
+    return;
+  }
+  if (!dentroDe(cid.lim, inicio.lat, inicio.lng)) {
+    camadaAlvo.clearLayers(); camadaRota.clearLayers(); $('ranking').innerHTML = '';
+    $('resultado').innerHTML = '<div class="card erro"><h2>Você está fora de ' + cid.nome + '</h2>O marcador azul não está em ' + cid.nome +
+      '. Escolha a cidade onde você está (campo "Estou em") ou mova o marcador. Não traço rota entre cidades.</div>';
+    return;
+  }
+  const incluirLoja = false;   // só restaurantes com entrega pela 99
+  let aviso = '';
+
+  // Região onde procurar o ponto (a rota sempre sai do marcador azul)
+  const modo = $('regiao').value;
+  const raioKm = $('raio').value === 'inf' ? Infinity : Number($('raio').value);
+  let centro = null, nomeRegiao = 'a cidade toda';
+  if (modo === 'perto')        { centro = inicio;    nomeRegiao = 'perto de onde você está agora'; }
+  else { const loc = LOCAIS.find(l => l.id === modo); if (loc) { centro = loc; nomeRegiao = 'perto de: ' + loc.nome; } }
+  const soChave = $('soChave').checked;
+  if (centro && !isFinite(raioKm)) centro = null;
+  // Indo de A até B: considera também os pontos ao longo do caminho (corredor de 1,5 km)
+  let corredor = null;
+  const destino = LOCAIS.find(l => l.id === modo);
+  if (centro && destino && $('caminho').checked && distM(inicio, destino) > 500) {
+    corredor = { a: { lat: inicio.lat, lng: inicio.lng }, b: destino, km: 1.5 };
+    nomeRegiao = 'no caminho até ' + destino.nome + ' e perto dele';
+  }
+  const nPontos = candidatosPontos(centro, raioKm, soChave, corredor).length;
+  if (centro && nPontos === 0) {
+    aviso = 'Nenhum ponto de espera a menos de ' + raioKm + ' km de ' + nomeRegiao + '. Procurei na cidade toda; aumente o raio ou escolha outra região.';
+    centro = null; nomeRegiao = 'a cidade toda';
+  }
+  const regiaoTxt = centro ? nomeRegiao + ' (raio de ' + raioKm + ' km' + (corredor ? ' do destino e 1,5 km do caminho' : '') + ')' : nomeRegiao;
+
+  let rank = avaliar(incluirLoja, dia, min, centro, raioKm, soChave, corredor);
+  filtroAberto = { dia: dia, min: min }; desenhaMarcadores();
+
+  camadaAlvo.clearLayers(); camadaRota.clearLayers();
+  const out = $('resultado'), rk = $('ranking');
+
+  if (rank[0].score === 0) {
+    out.innerHTML = '<div class="card erro"><h2>Nada aberto agora</h2>Nenhum restaurante dos prints está aberto em ' +
+      DIAS[dia] + ' às ' + fmtHora(min) + ' em ' + regiaoTxt + '. Tente outro horário, aumente o raio ou escolha outra região.</div>';
+    rk.innerHTML = '';
+    return;
+  }
+
+  const melhor = rank[0];
+  const top = rank.filter(p => p.score > 0).slice(0, 5);
+  ultimo = { pts: top.slice(0, 5), min: min, inicio: { lat: inicio.lat, lng: inicio.lng } };
+  $('btnCirc').style.display = 'block';
+  L.circle([melhor.lat, melhor.lng], { radius: RAIO, color: '#1a9c52', weight: 2, dashArray: '6 6', fillOpacity: .07 }).addTo(camadaAlvo);
+  top.forEach((p, i) => {
+    L.marker([p.lat, p.lng], {
+      zIndexOffset: 1000 - i,
+      icon: L.divIcon({ className: '', html: '<div class="estrela">&#11088;<b>' + (i + 1) + '</b></div>', iconSize: [34, 34], iconAnchor: [17, 17] })
+    }).addTo(camadaAlvo).bindPopup('<b>' + (i + 1) + 'º: ' + p.nome + '</b><br>' + p.perto.length + ' aberto(s) por perto');
+  });
+  // ordem de passagem: pelo avanço no caminho origem -> destino
+  let paradas = [melhor];
+  if (corredor) {
+    const ax = corredor.a, bx = corredor.b, k = Math.cos(ax.lat * Math.PI / 180);
+    const dx = (bx.lng - ax.lng) * k, dy = bx.lat - ax.lat, L2 = dx * dx + dy * dy || 1;
+    const prog = q => ((q.lng - ax.lng) * k * dx + (q.lat - ax.lat) * dy) / L2;
+    paradas = top.slice().sort((u, v) => prog(u) - prog(v));
+  } else if (top.length > 1) {
+    // sem destino: começa no ponto onde você está e vai sempre ao mais próximo
+    let resto = top.slice(), atual = inicio; paradas = [];
+    while (resto.length) {
+      resto.sort((u, v) => distM(atual, u) - distM(atual, v));
+      atual = resto.shift(); paradas.push(atual);
+    }
+  }
+
+  const gmaps = 'https://www.google.com/maps/dir/?api=1&origin=' + inicio.lat + ',' + inicio.lng +
+    '&destination=' + (corredor ? corredor.b.lat + ',' + corredor.b.lng : paradas[paradas.length - 1].lat + ',' + paradas[paradas.length - 1].lng) +
+    (corredor ? '&waypoints=' + paradas.map(q => q.lat + ',' + q.lng).join('|') : paradas.length > 1 ? '&waypoints=' + paradas.slice(0, -1).map(q => q.lat + ',' + q.lng).join('|') : '') + '&travelmode=bicycling';
+
+  out.innerHTML = (aviso ? '<div class="card alerta">' + aviso + '</div>' : '') +
+    '<div class="card ok"><h2>Ficar em: ' + melhor.nome + '</h2>' +
+    '<div class="muted">Procurando ' + regiaoTxt + '</div>' +
+    (destino && corredor ? '<div class="muted">Esse ponto fica a ' + (distM(melhor, destino) / 1000).toFixed(1) + ' km de ' + destino.nome + '.</div>' : '') +
+    melhor.perto.length + ' restaurante(s) abertos num raio de ' + RAIO + ' m (' + DIAS[dia] + ', ' + fmtHora(min) + '):<br>' +
+    listaRest(melhor.perto) +
+    (top.length > 1 ? '<div class="muted" style="margin-top:6px">Estrelas no mapa (melhores locais do trajeto):<br>' +
+      top.map((p, i) => (i + 1) + 'º ' + p.nome + ' (' + p.perto.length + ' aberto(s))').join('<br>') + '</div>' : '') +
+    '<div id="rota" class="muted" style="margin-top:8px">Traçando rota...</div>' +
+    '<a class="btn" target="_blank" rel="noopener" href="' + gmaps + '">Abrir no Google Maps</a></div>';
+
+  rk.innerHTML = '<div class="card"><h2>Outras opções agora</h2><ol>' +
+    rank.slice(1).filter(p => p.score > 0).map(p =>
+      '<li>' + p.nome + ': ' + p.perto.length + ' aberto(s)</li>').join('') +
+    '</ol></div>';
+  if (rank.slice(1).every(p => p.score === 0)) rk.innerHTML = '';
+
+  // Rota de bike (OSRM, perfil bicicleta)
+  const url = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike/' +
+    inicio.lng + ',' + inicio.lat + ';' + paradas.map(q => q.lng + ',' + q.lat).join(';') + (corredor ? ';' + corredor.b.lng + ',' + corredor.b.lat : '') +
+    '?overview=full&geometries=geojson';
+  try {
+    const resp = await fetch(url);
+    const data = await resp.json();
+    if (!data.routes || !data.routes.length) throw new Error('sem rota');
+    const rota = data.routes[0];
+    const linha = L.geoJSON(rota.geometry, { style: { color: '#1b6ef3', weight: 5, opacity: .85 } }).addTo(camadaRota);
+    map.fitBounds(linha.getBounds(), { padding: [30, 30] });
+    $('rota').innerHTML = 'Rota de bike: <b>' + (rota.distance / 1000).toFixed(1) + ' km</b>, cerca de <b>' +
+      Math.max(1, Math.round(rota.duration / 60)) + ' min</b>.';
+  } catch (e) {
+    L.polyline([[inicio.lat, inicio.lng], [melhor.lat, melhor.lng]], { color: '#1b6ef3', dashArray: '8 8' }).addTo(camadaRota);
+    map.fitBounds([[inicio.lat, inicio.lng], [melhor.lat, melhor.lng]], { padding: [30, 30] });
+    $('rota').innerHTML = 'Não consegui a rota pelas ruas (sem internet ou serviço fora). Linha reta: <b>' +
+      (distM(inicio, melhor) / 1000).toFixed(1) + ' km</b>. Use o botão do Google Maps.';
+  }
+});
+} // fim de iniciar()
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+</body>
+</html>
