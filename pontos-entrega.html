@@ -65,6 +65,7 @@
   .linha-end { display:flex; gap:8px; margin-top:8px; }
   .linha-end button { flex:1; }
   #menu.fechado { display:none; }
+  #btnGoogle { display:none; position:fixed; left:12px; bottom:72px; z-index:1200; padding:12px 14px; font-size:15px; font-weight:700; border:0; border-radius:26px; background:#1a9c52; color:#fff; text-decoration:none; box-shadow:0 2px 8px rgba(0,0,0,.35); cursor:pointer; }
   #btnCirc { display:none; position:fixed; left:12px; bottom:18px; z-index:1200; padding:12px 14px; font-size:15px; font-weight:700; border:0; border-radius:26px; background:#f5b800; color:#1c1f24; box-shadow:0 2px 8px rgba(0,0,0,.35); cursor:pointer; }
   #cardCirc { display:none; position:fixed; left:10px; right:10px; bottom:74px; z-index:1300; background:#fff; border-radius:12px; padding:12px; box-shadow:0 2px 12px rgba(0,0,0,.4); font-size:14px; max-height:45vh; overflow:auto; }
   #navBox { display:none; position:fixed; top:8px; left:8px; right:8px; z-index:1400; background:#1c1f24; color:#fff; border-radius:12px; padding:10px 12px; box-shadow:0 2px 12px rgba(0,0,0,.5); font-size:20px; line-height:1.25; }
@@ -149,7 +150,7 @@
       </label>
       <label class="chk"><input type="checkbox" id="soChave"><span>Só os meus pontos-chave<small>Sugerir apenas Riviera, Indaiá ou Vista Linda</small></span></label>
       <label class="chk"><input type="checkbox" id="caminho" checked><span>Considerar o caminho até lá<small>Procura o melhor ponto ao longo do trajeto, não só no destino</small></span></label>
-      <div class="muted" style="margin-top:6px">Por padrão a busca sai de onde você está (GPS) e procura perto de você. Para procurar em outra região, troque o campo acima.</div>
+      <div class="muted" style="margin-top:6px">Por padrão a busca sai de onde você está (GPS) e procura o melhor ponto da cidade toda. Para procurar só perto de você ou em outra região, troque o campo acima.</div>
     </section>
 
     <section class="card">
@@ -168,6 +169,7 @@
     Domingo: fechamentos vêm do Google, confira no app. Avaliações do Google usadas só como referência de movimento.
   </p>
 </main>
+<a id="btnGoogle" target="_blank" rel="noopener" href="#">&#128205; Rota pelo Google</a>
 <button id="btnCirc" type="button">&#128260; Circuito</button>
 <div id="cardCirc"></div>
 <div id="navBox"><div id="navTxt"></div><div id="navSub"></div><div class="navbt"><button id="navVoz" type="button">&#128266;</button><button id="navParar" type="button">&#9209; Parar</button></div></div>
@@ -550,7 +552,7 @@ $('btnMenu').addEventListener('click', () => menuAberto($('menu').classList.cont
 $('go').addEventListener('click', () => { limpaCirc(); menuAberto(false, true); });
 function limpaCirc() {
   pararNav(); camadaCirc.clearLayers(); ultimo = null;
-  $('btnCirc').style.display = 'none'; $('cardCirc').style.display = 'none';
+  $('btnCirc').style.display = 'none'; $('btnGoogle').style.display = 'none'; $('cardCirc').style.display = 'none';
 }
 menuAberto(true, false);
 // ---- Circuito: volta fechada passando na frente dos melhores restaurantes dos pontos 1 e 2 ----
@@ -678,7 +680,7 @@ async function iniciarNav() {
     $('cardCirc').insertAdjacentHTML('beforeend', '<div class="muted" style="margin-top:6px">A navegação por GPS só funciona em HTTPS. Use "Baixar GPX" ou "Google Maps".</div>');
     return;
   }
-  $('cardCirc').style.display = 'none'; $('btnCirc').style.display = 'none';
+  $('cardCirc').style.display = 'none'; $('btnCirc').style.display = 'none'; $('btnGoogle').style.display = 'none';
   nav = { lista: circ.lista.slice(), rt: circ.rt, k: 0, falou: {}, fora: 0, voz: true, refazendo: false, ult: null };
   marcadorNav.addTo(camadaCirc);
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { nav.wl = w; }).catch(() => {}); } catch (e) {}
@@ -694,7 +696,7 @@ function pararNav() {
   try { speechSynthesis.cancel(); } catch (e) {}
   camadaCirc.removeLayer(marcadorNav);
   nav = null; $('navBox').style.display = 'none';
-  if (ultimo) $('btnCirc').style.display = 'block';
+  if (ultimo) { $('btnCirc').style.display = 'block'; $('btnGoogle').style.display = 'block'; }
 }
 async function refazNav(pos, lista) {
   if (!nav || nav.refazendo) return;
@@ -787,7 +789,7 @@ function preencheSelects() {
   LOCAIS.forEach(l => { og.add(new Option(l.nome, l.id)); rg.add(new Option(l.nome, l.id)); });
   og.add(new Option('Outro endereço (digitar)', 'outro'));
   rg.add(new Option('Qualquer lugar (o melhor da cidade toda)', 'todas'));
-  og.value = 'agora'; rg.value = 'perto';   // os 2 campos começam em "onde estou agora" (GPS)
+  og.value = 'agora'; rg.value = 'todas';   // sai de onde estou (GPS) e procura o melhor ponto da cidade toda
 }
 preencheSelects();
 
@@ -960,6 +962,9 @@ $('go').addEventListener('click', async () => {
   const top = rank.filter(p => p.score > 0).slice(0, 5);
   ultimo = { pts: top.slice(0, 5), min: min, inicio: { lat: inicio.lat, lng: inicio.lng } };
   $('btnCirc').style.display = 'block';
+  // botão fixo no mapa: rota do Google Maps do ponto onde você está até a estrela 1 (sem origem = usa o GPS do Google Maps)
+  $('btnGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + melhor.lat + ',' + melhor.lng + '&travelmode=bicycling';
+  $('btnGoogle').style.display = 'block';
   L.circle([melhor.lat, melhor.lng], { radius: RAIO, color: '#1a9c52', weight: 2, dashArray: '6 6', fillOpacity: .07 }).addTo(camadaAlvo);
   top.forEach((p, i) => {
     L.marker([p.lat, p.lng], {
