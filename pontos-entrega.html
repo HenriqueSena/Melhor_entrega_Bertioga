@@ -147,9 +147,9 @@
           <option value="inf">Sem limite</option>
         </select>
       </label>
-      <label class="chk"><input type="checkbox" id="soChave"><span>Só os meus pontos-chave<small>Sugerir apenas Trabalho, Casa, Riviera, Indaiá ou Vista Linda</small></span></label>
+      <label class="chk"><input type="checkbox" id="soChave"><span>Só os meus pontos-chave<small>Sugerir apenas Riviera, Indaiá ou Vista Linda</small></span></label>
       <label class="chk"><input type="checkbox" id="caminho" checked><span>Considerar o caminho até lá<small>Procura o melhor ponto ao longo do trajeto, não só no destino</small></span></label>
-      <div class="muted" style="margin-top:6px">Saindo do trabalho e indo pra casa? Marque "Saindo de: Trabalho" e "Quero ficar perto de: Casa". O app acha o melhor ponto lá e traça a rota saindo do ponto azul.</div>
+      <div class="muted" style="margin-top:6px">Por padrão a busca sai de onde você está (GPS) e procura perto de você. Para procurar em outra região, troque o campo acima.</div>
     </section>
 
     <section class="card">
@@ -204,8 +204,6 @@ function iniciar() {
 // ============ DADOS ============
 // Pontos-chave (coordenadas do Google Maps). Aparecem em "Saindo de", em "Região" e como pontos de espera.
 let LOCAIS = [
-  { id:'trabalho', nome:'Trabalho',         lat:-23.82979985261922, lng:-46.11295081948176 },
-  { id:'casa',     nome:'Casa (Chácaras, aprox.)',  lat:-23.8010, lng:-46.0830 },
   { id:'riviera',  nome:'Riviera',          lat:-23.789140279461147, lng:-46.03241131807228 },
   { id:'indaia',   nome:'Indaiá',           lat:-23.80647467753818, lng:-46.058719109683985 },
   { id:'vista',    nome:'Vista Linda',      lat:-23.814542201098995, lng:-46.080097870834386 }
@@ -462,9 +460,9 @@ const iconeInicio = L.divIcon({
   html: '<div style="width:22px;height:22px;border-radius:50%;background:#1b6ef3;border:3px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.6)"></div>',
   iconSize: [22, 22], iconAnchor: [11, 11]
 });
-let marcadorInicio = L.marker([LOCAIS[0].lat, LOCAIS[0].lng], { icon: iconeInicio, draggable: true, title: 'Sua posição (arraste)' }).addTo(map);
+let marcadorInicio = L.marker([CIDADES.bertioga.centro.lat, CIDADES.bertioga.centro.lng], { icon: iconeInicio, draggable: true, title: 'Sua posição (arraste)' }).addTo(map);
 marcadorInicio.bindPopup('Sua posição. Arraste para mudar.');
-let inicio = { lat: LOCAIS[0].lat, lng: LOCAIS[0].lng };
+let inicio = { lat: CIDADES.bertioga.centro.lat, lng: CIDADES.bertioga.centro.lng };
 marcadorInicio.on('dragend', () => {
   const p = marcadorInicio.getLatLng();
   inicio = { lat: p.lat, lng: p.lng };
@@ -499,7 +497,7 @@ const agora = new Date();
 $('hora').value = fmtHora(agora.getHours() * 60 + agora.getMinutes());
 $('dia').value = String(agora.getDay());
 if (!window.isSecureContext) {
-  $('dica').textContent = 'Dica: o GPS só funciona em HTTPS. Sem ele, arraste o marcador azul para a sua posição (começa no trabalho).';
+  $('dica').textContent = 'Dica: o GPS só funciona em HTTPS. Sem ele, arraste o marcador azul para a sua posição (começa no centro da cidade).';
 }
 
 let gpsFalhou = false;
@@ -776,11 +774,11 @@ setInterval(() => {
     }, () => $('go').click(), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   } else $('go').click();
 }, 30000);
-// por padrão, começa pelo ponto onde você está (GPS); se não der, fica no trabalho
+// por padrão, começa pelo ponto onde você está (GPS); se não der, fica no centro da cidade
 if (window.isSecureContext && navigator.geolocation) $('gps').click();
 
 
-// ---- Origem: trabalho / casa / endereço digitado ----
+// ---- Origem: GPS / ponto-chave / endereço digitado ----
 function preencheSelects() {
   const og = $('origem'), rg = $('regiao');
   og.innerHTML = ''; rg.innerHTML = '';
@@ -789,7 +787,7 @@ function preencheSelects() {
   LOCAIS.forEach(l => { og.add(new Option(l.nome, l.id)); rg.add(new Option(l.nome, l.id)); });
   og.add(new Option('Outro endereço (digitar)', 'outro'));
   rg.add(new Option('Qualquer lugar (o melhor da cidade toda)', 'todas'));
-  og.value = 'agora'; rg.value = LOCAIS.some(l => l.id === 'trabalho') ? 'trabalho' : 'perto';
+  og.value = 'agora'; rg.value = 'perto';   // os 2 campos começam em "onde estou agora" (GPS)
 }
 preencheSelects();
 
@@ -837,7 +835,7 @@ function trocarCidade(id, manterMarcador) {
   $('resultado').innerHTML = ''; $('ranking').innerHTML = '';
   desenhaMarcadores(); preencheSelects();
   if (!manterMarcador) {
-    const pt = LOCAIS[0] || c.centro;
+    const pt = c.centro;
     inicio = { lat: pt.lat, lng: pt.lng };
     marcadorInicio.setLatLng([pt.lat, pt.lng]);
     map.setView([pt.lat, pt.lng], c.zoom);
@@ -899,6 +897,13 @@ function listaRest(arr) {
 }
 
 $('go').addEventListener('click', async () => {
+  // sai sempre do ponto atual do GPS quando a origem é "Onde estou agora"
+  if ($('origem').value === 'agora' && window.isSecureContext && navigator.geolocation) {
+    await new Promise(res => navigator.geolocation.getCurrentPosition(pos => {
+      inicio = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      marcadorInicio.setLatLng([inicio.lat, inicio.lng]); ajustaCidade(); res();
+    }, () => res(), { enableHighAccuracy: true, timeout: 8000, maximumAge: 20000 }));
+  }
   const [hh, mm] = ($('hora').value || '12:00').split(':').map(Number);
   const min = hh * 60 + mm, dia = Number($('dia').value);
   const cid = CIDADES[CIDADE_ID];
@@ -982,6 +987,9 @@ $('go').addEventListener('click', async () => {
     '&destination=' + (corredor ? corredor.b.lat + ',' + corredor.b.lng : paradas[paradas.length - 1].lat + ',' + paradas[paradas.length - 1].lng) +
     (corredor ? '&waypoints=' + paradas.map(q => q.lat + ',' + q.lng).join('|') : paradas.length > 1 ? '&waypoints=' + paradas.slice(0, -1).map(q => q.lat + ',' + q.lng).join('|') : '') + '&travelmode=bicycling';
 
+  // vai direto para a estrela 1 (melhor ponto), saindo de onde você está agora (o Google Maps usa o seu GPS)
+  const gmapsEstrela1 = 'https://www.google.com/maps/dir/?api=1&destination=' + melhor.lat + ',' + melhor.lng + '&travelmode=bicycling';
+
   out.innerHTML = (aviso ? '<div class="card alerta">' + aviso + '</div>' : '') +
     '<div class="card ok"><h2>Ficar em: ' + melhor.nome + '</h2>' +
     '<div class="muted">Procurando ' + regiaoTxt + '</div>' +
@@ -991,7 +999,8 @@ $('go').addEventListener('click', async () => {
     (top.length > 1 ? '<div class="muted" style="margin-top:6px">Estrelas no mapa (melhores locais do trajeto):<br>' +
       top.map((p, i) => (i + 1) + 'º ' + p.nome + ' (' + p.perto.length + ' aberto(s))').join('<br>') + '</div>' : '') +
     '<div id="rota" class="muted" style="margin-top:8px">Traçando rota...</div>' +
-    '<a class="btn" target="_blank" rel="noopener" href="' + gmaps + '">Abrir no Google Maps</a></div>';
+    '<a class="btn" style="background:#1a9c52;font-size:16px" target="_blank" rel="noopener" href="' + gmapsEstrela1 + '">&#11088;1 Ir para o melhor ponto no Google Maps</a> ' +
+    (top.length > 1 ? '<a class="btn" style="background:#555" target="_blank" rel="noopener" href="' + gmaps + '">Rota por todas as estrelas</a>' : '') + '</div>';
 
   rk.innerHTML = '<div class="card"><h2>Outras opções agora</h2><ol>' +
     rank.slice(1).filter(p => p.score > 0).map(p =>
